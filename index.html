@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>ふくわらい</title>
+  <style>
+    body {
+      margin: 0;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: sans-serif;
+    }
+    canvas {
+      border: 1px solid #333;
+      margin-top: 10px;
+    }
+    #controlButton {
+      margin: 20px;
+      padding: 50px 100px;
+      font-size: 0; /* ★文字は消す */
+      background: #9bd7ff;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    #controlButton:active {
+      background: #7bbfe0;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="720" height="720"></canvas>
+  <button id="controlButton"></button> <!-- 文字なしボタン -->
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const button = document.getElementById("controlButton");
+
+    // 状態管理
+    let mode = "start"; // "start" or "play"
+    const faceImg = new Image();
+    faceImg.src = "face.png";
+
+    // パーツ画像
+    const partFiles = [
+      "イラスト.png",
+      "鼻.png",
+      "目１.png",
+      "目２.png",
+      "耳１.png",
+      "耳２.png"
+    ];
+    let parts = [];
+    let currentIndex = 0;
+
+    class Part {
+      constructor(src, x, y) {
+        this.img = new Image();
+        this.img.src = src;
+        this.x = x;
+        this.y = y;
+        this.vx = 8;
+        this.vy = 8;
+        this.margin = 40;
+        this.alpha = 1.0;
+        this.state = "wait"; // wait,h,v,fade,hidden,show
+      }
+      update() {
+        if (this.state === "h") {
+          this.x += this.vx;
+          if (this.x < -this.margin || this.x > canvas.width + this.margin) {
+            this.vx = -this.vx;
+          }
+        } else if (this.state === "v") {
+          this.y += this.vy;
+          if (this.y < -this.margin || this.y > canvas.height + this.margin) {
+            this.vy = -this.vy;
+          }
+        } else if (this.state === "fade") {
+          this.alpha -= 0.05;
+          if (this.alpha <= 0) {
+            this.alpha = 0;
+            this.state = "hidden";
+          }
+        }
+      }
+      draw() {
+        if (["h","v","fade","show"].includes(this.state)) {
+          ctx.globalAlpha = this.alpha;
+          ctx.drawImage(this.img, this.x - this.img.width/2, this.y - this.img.height/2);
+          ctx.globalAlpha = 1.0;
+        }
+      }
+      nextState() {
+        if (this.state === "h") {
+          this.vx = 0; this.state = "v";
+        } else if (this.state === "v") {
+          this.vy = 0; this.state = "fade";
+        }
+      }
+    }
+
+    // ゲーム初期化
+    function init() {
+      parts = [];
+      for (let i=0; i<partFiles.length; i++) {
+        let p = new Part(partFiles[i], canvas.width/2, canvas.height/4);
+        parts.push(p);
+      }
+      currentIndex = 0;
+      parts[0].state = "h";
+    }
+
+    // ボタン動作
+    button.addEventListener("click", () => {
+      if (mode === "start") {
+        init();
+        mode = "play";
+      } else if (mode === "play") {
+        if (currentIndex < parts.length) {
+          parts[currentIndex].nextState();
+          if (parts[currentIndex].state === "fade") {
+            currentIndex++;
+            if (currentIndex < parts.length) {
+              parts[currentIndex].state = "h";
+            }
+          }
+        } else {
+          // 全部終わった後はスタート画面に戻る
+          mode = "start";
+        }
+      }
+    });
+
+    // メインループ
+    function loop() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+
+      if (mode === "start") {
+        // スタート画面描画
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(faceImg, canvas.width/2 - faceImg.width/2, canvas.height/4 - faceImg.height/2);
+        ctx.fillStyle = "#000";
+        ctx.font = "36px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ふくわらい", canvas.width/2, 80);
+      } else if (mode === "play") {
+        if (currentIndex < parts.length) {
+          parts[currentIndex].update();
+        }
+        for (let p of parts) {
+          if (p.state === "fade") p.update();
+          p.draw();
+        }
+        if (currentIndex >= parts.length) {
+          if (parts.every(p => p.state === "hidden")) {
+            for (let p of parts) {
+              p.state = "show";
+              p.alpha = 1.0;
+            }
+          }
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
